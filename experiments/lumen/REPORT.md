@@ -160,3 +160,170 @@ RESTRICCIONES: vanilla, cero recursos externos, responsive 360–1440px sin
 scroll horizontal, animaciones solo transform/opacity, reduced-motion,
 accesible, comentarios en español.
 ```
+
+---
+
+## Actualización bucle de fases — Fase 4 (parallax suave de capas)
+
+- **`index.html`**: los 3 SVG de las tarjetas (`.card__visual`, decorativos,
+  dentro de contenedores `aria-hidden`) llevan `data-parallax` con factor
+  (0.04 anillos, 0.05 barras, 0.06 resplandor). Nada del hero ni del header;
+  los `data-reveal` existentes no se tocan (el parallax y el reveal no se
+  solapan en el mismo elemento).
+- **`css/styles.css`**:
+  - `.card__visual { overflow: hidden; }` → la deriva del SVG queda recortada
+    dentro del marco de la tarjeta (no invade el cuerpo de la tarjeta).
+  - Bloque "Parallax de capas (Fase 4)": `html.js [data-parallax]` con
+    `will-change: transform` (capa de compositor solo con JS, mismo patrón
+    que el gate del reveal).
+  - **Fix preexistente detectado en esta verificación**: a 360px la nav de la
+    cabecera llegaba a ~446px (desborde de 86px, defecto de la Fase 1, ajeno
+    al parallax). Media query `max-width: 479px` → `.site-header` pasa a dos
+    filas (`flex-wrap: wrap`). Se corrige ahora porque el criterio de
+    aceptación de esta fase exige 0 scroll horizontal en 360–1440px.
+- **`js/main.js`**: nueva `initParallax()` integrada tras `initReveal()`
+  (aurora y cinética intactas):
+  - Único bucle rAF compartido + lerp (0.1); solo `transform: translate3d`
+    (vertical). Objetivo = (centro de layout de la capa − centro del viewport)
+    × factor; los rects se leen restando el transform propio (el cálculo no
+    se acopla al parallax ni al reveal del padre).
+  - Pausa con IntersectionObserver (`rootMargin: 150px`) cuando ninguna capa
+    está en pantalla; al entrar, la capa salta a su desplazamiento correcto
+    (sin deslizamiento raro). El bucle solo para si NINGUNA capa queda
+    visible (se comprueban todas las capas, no solo las entries del callback).
+  - `prefers-reduced-motion` o sin soporte de IntersectionObserver →
+    parallax desactivado por completo (sin transform, sin observer).
+  - Mensaje de consola: `[Lumen] Fase 4 cargada: aurora + tipografía cinética
+    + scroll reveal + parallax.`
+- Comprobado (Chrome headless vía CDP, scroll real):
+  - En el hero: transform vacío (capas fuera) y bucle rAF activo por la
+    aurora (60fps). En proyectos: `translate3d(0px, ~10px, 0px)` (solo
+    vertical), rAF activo (21 frames/350ms, la aurora ya está parada), y el
+    valor cambia al seguir scrolleando (lerp). En el footer: rAF pausado
+    (0 frames/400ms) y transform congelado.
+  - Reduced motion (1440px): los 3 SVG sin transform tras recorrer la página;
+    12/12 `[data-reveal]` visibles; 0 errores de consola.
+  - Regresiones: 12/12 reveal (scroll en pasos), 5 `kinetic-letter`, canvas
+    de aurora dimensionado y animando.
+  - Sin scroll horizontal: `scrollWidth − innerWidth = 0` en 360px y 1440px;
+    `window.scrollX` no se mueve al intentar desplazarse horizontalmente.
+  - `node --check js/main.js` OK; cero recursos externos.
+- Estado detallado en `.v-loop/ESTADO.md`; resumen en `.v-loop/fases/04.hecha.md`.
+- Siguiente: Fase 5 — verificación integral y cierre.
+
+### Prompt de retomada (Fase 5 — verificación integral y cierre)
+
+```text
+Retoma el proyecto Lumen en experiments/lumen/. Lee .v-loop/PLAN.md,
+.v-loop/ESTADO.md y experiments/lumen/REPORT.md. No pidas confirmación.
+
+ESTADO: Fases 1–4 del bucle hechas y comprobadas (data-reveal ×12 con
+IntersectionObserver; parallax de los 3 SVG de tarjetas con bucle rAF + lerp
+compartido, pausa por IntersectionObserver y desactivación con
+reduced-motion; fix del desborde de la cabecera a 360px con flex-wrap;
+12/12 reveal, 0 scroll horizontal en 360/1440, 0 errores de consola,
+aurora y cinética intactas). Pendiente: solo la verificación integral y cierre.
+
+TAREA (Fase 5 del bucle): verificación integral y cierre:
+- Revisión final de la página completa (aurora + cinética + reveal + parallax
+  conviviendo); node --check; grep de recursos externos (http/CDN).
+- Responsive real 360–1440px sin scroll horizontal (scrollWidth y scrollX);
+  teclado/foco visibles (skip-link, nav, botones, mailto); contraste.
+- Chrome headless: reveal 12/12 con scroll en pasos; reduced-motion estático;
+  parallax activo en proyectos y pausado fuera de pantalla; 0 errores/exceptions.
+- Correcciones menores solo si la verificación detecta algo (no ampliar
+  alcance: nada de fases nuevas del proyecto).
+- Actualizar experiments/lumen/REPORT.md (hecho, cómo comprobarlo, decisiones)
+  y preparar el prompt de retomada de la siguiente fase del proyecto
+  (cursor de luz / microinteracciones según AGENTS.md).
+- Actualizar .v-loop/ESTADO.md y crear .v-loop/fases/05.hecha.md si se termina.
+
+RESTRICCIONES: vanilla, cero recursos externos, responsive 360–1440px sin
+scroll horizontal, animaciones solo transform/opacity, reduced-motion,
+accesible, comentarios en español, sin código muerto ni errores de consola.
+```
+
+---
+
+## Actualización bucle de fases — Fase 5 (verificación integral y cierre)
+
+- **Sin cambios de código en `index.html`, `css/styles.css` ni `js/main.js`**:
+  la verificación integral no detectó ningún defecto que corregir. Las Fases
+  1–4 conviven sin regresiones (aurora, cinética, reveal y parallax).
+- **`README.md` (nuevo)**: añadido el archivo que figura en el árbol del plan
+  pero no existía (cómo abrir la página, qué incluye, estructura de archivos).
+- Verificación integral (Chrome headless vía CDP, 22/22 checks, 0 fallos):
+  - **Modo normal 1440px**: 12 `data-reveal` + 3 `data-parallax`; 5 letras
+    cinéticas con `aria-label="LUMEN"`; canvas 1440×900; rAF activo en el hero
+    (aurora, 24 frames/400ms) y sin transform de parallax; en proyectos el
+    transform es `translate3d` vertical que cambia al scrollear (lerp) con
+    rAF activo; en el footer ambos bucles pausados (0 frames/400ms) y
+    transform congelado; reveal 12/12 con scroll en pasos de 400px;
+    `scrollWidth − innerWidth = 0` y `scrollX = 0`.
+  - **Teclado/accesibilidad**: el primer Tab enfoca el skip-link visible
+    (`left: 16px`) con outline `2px solid`; sin anchors rotos; mailto y tel
+    presentes; contraste de la paleta (tinta ~17:1, muted ~6.5:1 sobre fondo).
+  - **Reduced-motion (1440px)**: 12/12 visibles sin scroll; titular sin
+    dividir; parallax desactivado (sin transform); 0 errores/exceptions.
+  - **360px**: sin scroll horizontal; reveal 12/12 con scroll en pasos.
+  - `node --check js/main.js` OK; grep de `http://`/CDN en html/css/js: cero
+    recursos externos; consola con 0 errores en los tres modos.
+- Nota: un salto directo al final de la página deja los bloques intermedios
+  sin revelar hasta que se vuelve a subir (comportamiento esperado del
+  reveal-on-scroll; al subir se revelan y permanecen visibles).
+
+### Prompt de retomada — Fase siguiente del proyecto (cursor de luz / microinteracciones)
+
+```text
+Retoma el proyecto Lumen en experiments/lumen/. Lee PLAN.md (raíz y
+.v-loop/PLAN.md), REPORT.md, .v-loop/ESTADO.md y AGENTS.md para recuperar
+el contexto. No pidas confirmación.
+
+ESTADO ACTUAL (bucle de 5 fases terminado y verificado; el proyecto sigue
+con fases futuras pendientes):
+- index.html: estructura semántica completa; titular cinético (letras con
+  aria-label="LUMEN" y aria-hidden por letra); 12 bloques [data-reveal];
+  3 SVG de tarjetas con data-parallax (factores 0.04/0.05/0.06).
+- css/styles.css: paleta oscura con acentos cálidos (:root), tipografía del
+  sistema, responsive 360–1440px, foco visible, overflow-x hidden; entrada
+  cinética escalonada; reveal con gate js y delays por nth-child; parallax
+  con will-change bajo html.js; .card__visual con overflow hidden; cabecera
+  con flex-wrap bajo 480px.
+- js/main.js: aurora generativa (blobs aditivos, puntero, pausa por IO,
+  fotograma estático, DPR ≤ 2, resize con debounce) + initKineticTitle +
+  initReveal (IO añade .is-visible una sola vez) + initParallax (bucle rAF
+  único compartido con lerp, solo translate3d vertical, pausa por IO con
+  rootMargin 150px, desactivado con reduced-motion o sin soporte de IO).
+  Verificado con node --check y Chrome headless (CDP): 22/22 checks —
+  reveal 12/12, parallax activo/pausado correcto, reduced-motion estático,
+  skip-link y foco por teclado, 0 errores de consola, 0 scroll horizontal
+  en 360/1440px. README.md añadido (cierre de fase 5).
+
+RESTRICCIONES (no negociables):
+- HTML + CSS + JS vanilla. Sin frameworks, sin build, sin dependencias.
+- Cero recursos externos: nada de CDN, fuentes remotas, imágenes/vídeos
+  remotos. Todo offline (SVG, Canvas, CSS, gradientes, fuentes del sistema).
+- Debe abrir con `open experiments/lumen/index.html` o `python3 -m http.server`.
+- Responsive real 360–1440px, sin scroll horizontal.
+- Animaciones solo con transform/opacity (60fps, sin provocar layout).
+- Respetar prefers-reduced-motion (desactivar/atenuar).
+- Accesible: HTML semántico, contraste, foco visible, aria-label, teclado.
+- Código limpio y comentado en español, sin código muerto ni errores de consola.
+
+TAREA DE ESTA FASE (cursor de luz / microinteracciones):
+- Cursor de luz: orbe con halo que sigue al ratón con lerp; solo en
+  dispositivos con puntero fino (media query pointer: fine); transform
+  únicamente; desactivar con prefers-reduced-motion; sin interferir con la
+  aurora del hero ni con el teclado.
+- Microinteracciones: hover/focus/active en botones, enlaces y tarjetas
+  (elevación, brillo, foco visible) solo con transform/opacity/box-shadow.
+- No tocar la aurora, la tipografía cinética, el reveal ni el parallax;
+  todo sigue funcionando (verificación de regresiones incluida).
+
+AL TERMINAR:
+- Verifica (node --check, sin recursos externos, Chrome headless con
+  regresiones: reveal 12/12, parallax, reduced-motion, 0 errores).
+- Actualiza REPORT.md con lo hecho y el siguiente paso.
+- Déjame un nuevo prompt de retomada para la fase siguiente del proyecto
+  (pulido responsive/accesibilidad o la que acuerdes) en este mismo formato.
+```

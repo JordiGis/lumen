@@ -15,25 +15,32 @@ Flujo: `PLAN.md` → implementar → verificar → `REPORT.md` → prompt de ret
 
 ---
 
-## Prompt de retomada — Fase 4 (copiar y pegar en la siguiente sesión)
+## Prompt de retomada — Cursor de luz / microinteracciones (copiar y pegar en la siguiente sesión)
 
 ```text
-Retoma el proyecto Lumen en experiments/lumen/. Lee primero PLAN.md,
-REPORT.md y AGENTS.md para recuperar el contexto. No pidas confirmación.
+Retoma el proyecto Lumen en experiments/lumen/. Lee primero PLAN.md
+(raíz y .v-loop/PLAN.md), REPORT.md, .v-loop/ESTADO.md y AGENTS.md para
+recuperar el contexto. No pidas confirmación.
 
-ESTADO ACTUAL (Fases 1–3 terminadas; Fase 4 PENDIENTE — no empezada):
-- index.html: estructura semántica completa. El titular del hero ya se divide
-  en letras (<span class="kinetic-letter">) al cargar, con aria-label="LUMEN"
-  en el <h1> y aria-hidden="true" en cada letra.
-- css/styles.css: paleta oscura con acentos cálidos (variables en :root),
-  tipografía del sistema, layout responsive 360–1440px, foco visible,
-  overflow-x hidden. Entrada cinética del titular con transform/opacity
-  escalonado (delay calc(0.12s + var(--i) * 0.07s)) y fallback para
-  prefers-reduced-motion. Sin clases de animación en otras secciones.
-- js/main.js: aurora generativa completa (blobs aditivos, puntero, pausa por
-  IntersectionObserver, fotograma estático, DPR ≤ 2, resize con debounce) +
-  tipografía cinética (initKineticTitle). Verificado con node --check y
-  Chrome headless, sin errores de consola.
+ESTADO ACTUAL (bucle de 5 fases terminado y verificado; 22/22 checks en
+Chrome headless, 0 fallos):
+- index.html: estructura semántica completa; titular cinético (letras con
+  aria-label="LUMEN" y aria-hidden por letra); 12 bloques [data-reveal];
+  3 SVG de tarjetas con data-parallax (factores 0.04/0.05/0.06).
+- css/styles.css: paleta oscura con acentos cálidos (:root), tipografía del
+  sistema, responsive 360–1440px, foco visible, overflow-x hidden; entrada
+  cinética escalonada; reveal con gate js y delays por nth-child; parallax
+  con will-change bajo html.js; .card__visual con overflow hidden; cabecera
+  con flex-wrap bajo 480px.
+- js/main.js: aurora generativa (blobs aditivos, puntero, pausa por IO,
+  fotograma estático, DPR ≤ 2, resize con debounce) + initKineticTitle +
+  initReveal (IO añade .is-visible una sola vez) + initParallax (bucle rAF
+  único compartido con lerp, solo translate3d vertical, pausa por IO con
+  rootMargin 150px, desactivado con reduced-motion o sin soporte de IO).
+  Verificado con node --check y Chrome headless (CDP): reveal 12/12,
+  parallax activo/pausado correcto, reduced-motion estático, skip-link y
+  foco por teclado, 0 errores de consola, 0 scroll horizontal en 360/1440.
+- README.md añadido en el cierre (Fase 5). No hay fases pendientes del bucle.
 
 RESTRICCIONES (no negociables):
 - HTML + CSS + JS vanilla. Sin frameworks, sin build, sin dependencias.
@@ -46,29 +53,30 @@ RESTRICCIONES (no negociables):
 - Accesible: HTML semántico, contraste, foco visible, aria-label, teclado.
 - Código limpio y comentado en español, sin código muerto ni errores de consola.
 
-TAREA DE ESTA FASE (Fase 4):
-Implementar scroll reveal + parallax suave:
-- IntersectionObserver que añade .is-visible a elementos [data-reveal]
-  (manifiesto, tarjetas, pasos, contacto) con transiciones transform/opacity
-  y delays escalonados.
-- Parallax suave de capas según el scroll (solo transform; rAF + lerp; pausar
-  fuera de pantalla; desactivar con prefers-reduced-motion).
-- Añadir data-reveal al HTML de las secciones (no al hero ni al header).
-- No tocar la aurora ni la tipografía cinética; ambas siguen funcionando.
+TAREA DE ESTA FASE (cursor de luz / microinteracciones):
+- Cursor de luz: orbe con halo que sigue al ratón con lerp; solo en
+  dispositivos con puntero fino (media query pointer: fine); transform
+  únicamente; desactivar con prefers-reduced-motion; sin interferir con la
+  aurora del hero ni con el teclado.
+- Microinteracciones: hover/focus/active en botones, enlaces y tarjetas
+  (elevación, brillo, foco visible) solo con transform/opacity/box-shadow.
+- No tocar la aurora, la tipografía cinética, el reveal ni el parallax;
+  todo sigue funcionando (verificación de regresiones incluida).
 
 AL TERMINAR:
-- Verifica (node --check, sin recursos externos, abre y revisa).
+- Verifica (node --check, sin recursos externos, Chrome headless con
+  regresiones: reveal 12/12, parallax, reduced-motion, 0 errores).
 - Actualiza REPORT.md con lo hecho y el siguiente paso.
-- Déjame un nuevo prompt de retomada para la Fase 5 en este mismo formato.
+- Déjame un nuevo prompt de retomada para la fase siguiente del proyecto
+  (pulido responsive/accesibilidad o la que acuerdes) en este mismo formato.
 ```
 
 ---
 
 ## Estado del proyecto (resumen rápido)
 
-- Fase 1: ✅ estructura + estilos base + JS mínimo.
-- Fase 2: ✅ aurora generativa en Canvas del hero.
-- Fase 3: ✅ tipografía cinética del titular LUMEN.
-- Fase 4: ⏳ scroll reveal + parallax suave.
-- Fases futuras: cursor de luz, microinteracciones, pulido responsive y
-  accesibilidad.
+- Bucle de fases (`.v-loop/`): ✅ 5/5 completado y verificado
+  (Fase 5: verificación integral 22/22 checks, cierre; resumen en
+  `.v-loop/fases/05.hecha.md`).
+- Fases futuras del proyecto (pendientes, alcance nuevo): cursor de luz,
+  microinteracciones, pulido responsive y accesibilidad.

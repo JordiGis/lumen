@@ -122,6 +122,14 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .nav-cta:hover { border-color: var(--accent); }
 
+/* Pantallas muy estrechas: la cabecera pasa a dos filas (marca y luego
+   navegación) para que los enlaces no desborden horizontalmente. Corrige
+   un defecto preexistente de la Fase 1 detectado en la verificación de la
+   Fase 4 (a 360px la nav llegaba a ~446px de ancho). */
+@media (max-width: 479px) {
+  .site-header { flex-wrap: wrap; }
+}
+
 /* ---------- Botones ---------- */
 .btn {
   display: inline-flex;
