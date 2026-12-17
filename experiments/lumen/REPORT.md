@@ -624,3 +624,90 @@ despliegue automático del sitio en GitHub Pages.
 Ninguno obligatorio: el despliegue es automático en cada push a `main`.
 La siguiente fase de desarrollo sigue siendo **Microinteracciones** (ver
 prompt de retomada más arriba).
+
+---
+
+# Lumen — Informe: despliegue en GitHub Pages completado (fix del workflow)
+
+## Qué se hizo
+
+Sesión de infraestructura: el workflow `.github/workflows/pages.yml` ya
+existía pero el primer despliegue había fallado. Se diagnosticó, se relanzó
+y el sitio quedó **publicado y verificado**. El push a `main` funciona sin
+errores (`git push origin main` → `Everything up-to-date`).
+
+### Diagnóstico de los fallos
+
+1. **Primer run (push)**: `actions/configure-pages@v5` falló con
+   `Not Found` — Pages aún no estaba activado con "build using GitHub
+   Actions" en ese momento. Desde entonces el repo sí tiene Pages habilitado
+   (`gh api repos/JordiGis/lumen/pages` → `build_type: "workflow"`).
+2. **Rerun del job fallido**: `actions/deploy-pages@v4` falló con
+   `No artifacts named "github-pages" were found` — problema transitorio de
+   propagación del índice de artefactos al rerunear solo el job fallido
+   (el artefacto sí existía en la API).
+
+### Solución aplicada
+
+- Se lanzó una ejecución nueva completa con `gh workflow run pages.yml
+  --ref main` (workflow_dispatch): los 5 pasos en verde
+  (checkout → preparar sitio → configurar Pages → subir artifact → desplegar).
+- Verificación del sitio publicado:
+  - `https://jordigis.github.io/lumen/` → 301 → `https://jordigis.dev/lumen/`
+    → **200** con `<title>Lumen · Estudio de iluminación arquitectónica</title>`.
+  - `css/styles.css` y `js/main.js` → **200** (rutas relativas correctas).
+
+### Archivos tocados
+
+- Ninguno de código: solo `experiments/lumen/REPORT.md` (este informe).
+  El workflow y el repo están tal cual; no hizo falta tocar nada.
+
+## Cómo comprobarlo
+
+```bash
+gh run list --repo JordiGis/lumen --limit 3   # "Deploy to GitHub Pages" ✓
+curl -sIL https://jordigis.github.io/lumen/ | grep -E "^(HTTP|location)"
+open https://jordigis.dev/lumen/
+```
+
+## Decisiones tomadas
+
+- **Ejecución nueva en vez de más reruns**: el fallo del rerun era
+  transitorio (índice de artefactos); un run limpio sube y despliega el
+  artifact sin ese problema.
+- **No se cambió el workflow**: funciona como está; a partir de ahora cada
+  push a `main` desplegará automáticamente en verde.
+
+## Siguiente paso concreto
+
+Ninguno de infraestructura. La siguiente fase de desarrollo sigue siendo
+**Microinteracciones** (prompt de retomada en la sección correspondiente de
+este archivo).
+
+### Prompt de retomada — post-despliegue (copiar y pegar en la siguiente sesión)
+
+```text
+Retoma el proyecto Lumen en experiments/lumen/. Lee PLAN.md, REPORT.md
+(raíz y experiments/lumen/), .v-loop/ESTADO.md y AGENTS.md. No pidas
+confirmación.
+
+ESTADO ACTUAL (desplegado en GitHub Pages, rama main de
+https://github.com/JordiGis/lumen):
+- El sitio está en vivo en https://jordigis.dev/lumen/ (redirige desde
+  https://jordigis.github.io/lumen/). El workflow
+  .github/workflows/pages.yml despliega en cada push a main (copia
+  index.html, css/, js/ de experiments/lumen/ a _site/ y publica con
+  upload-pages-artifact + deploy-pages). Verificado: run en verde,
+  css/js 200, título correcto.
+- Fase de desarrollo pendiente: Microinteracciones (hover/focus/active en
+  .btn, nav, .card, .step con transform/opacity/box-shadow, respeto de
+  reduced-motion, sin tocar aurora/cinética/reveal/parallax/cursor de luz).
+  Prompt detallado en REPORT.md (sección "Prompt de retomada —
+  Microinteracciones").
+- Recordatorio: push a main = despliegue automático; tras cambios,
+  comprobar con `gh run list --repo JordiGis/lumen`.
+
+RESTRICCIONES: vanilla, cero recursos externos, responsive 360–1440px sin
+scroll horizontal, animaciones solo transform/opacity/box-shadow,
+reduced-motion, accesible, comentarios en español, sin errores de consola.
+```
