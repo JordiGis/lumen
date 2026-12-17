@@ -1,0 +1,53 @@
+# Despliegue de Lumen en GitHub Pages.
+#
+# GitHub Pages solo sirve desde la raíz o /docs de una rama, pero el sitio
+# vive en experiments/lumen/. Para no duplicar archivos, este workflow
+# copia únicamente los assets públicos del sitio (index.html, css/, js/)
+# a una carpeta temporal y la publica como artifact de Pages.
+#
+# Se dispara en cada push a `main` y también manualmente (workflow_dispatch).
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Permisos mínimos necesarios para el despliegue OIDC de Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un despliegue a la vez; cancela el anterior si llega un push nuevo.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Preparar el sitio (solo assets públicos)
+        run: |
+          mkdir -p _site
+          cp -R experiments/lumen/index.html experiments/lumen/css experiments/lumen/js _site/
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

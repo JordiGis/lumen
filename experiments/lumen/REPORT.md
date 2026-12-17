@@ -327,3 +327,300 @@ AL TERMINAR:
 - Déjame un nuevo prompt de retomada para la fase siguiente del proyecto
   (pulido responsive/accesibilidad o la que acuerdes) en este mismo formato.
 ```
+
+---
+
+# Lumen — Informe: cursor de luz global + scroll suave
+
+## Qué se hizo y en qué archivos
+
+### 1. Cursor de luz en toda la página (`js/main.js` + `css/styles.css`)
+
+- **`js/main.js`** — Nueva función `initLightCursor()`:
+  - Crea dinámicamente `<div class="light-cursor" aria-hidden="true">` con
+    dos hijos: `.light-cursor__halo` (luz amplia radial) y
+    `.light-cursor__dot` (núcleo cálido). Sin JS no existe el elemento.
+  - **Solo puntero fino**: se crea únicamente si
+    `matchMedia("(pointer: fine)")` coincide; los `pointermove` de tipo
+    `touch`/pen se ignoran.
+  - **Seguimiento con lerp** (`LERP = 0.14`) aplicado como único
+    `transform: translate3d(x, y, 0)` sobre el contenedor (solo
+    compositor; halo y núcleo son hijos estáticos centrados con márgenes
+    negativos, así basta un transform por fotograma).
+  - **Bucle rAF con parada automática**: al converger a <0.1px del
+    puntero el bucle se detiene (0% CPU en reposo) y se reanuda en el
+    siguiente `pointermove`. Primer movimiento: el orbe aparece
+    directamente bajo el puntero (sin vuelo desde una esquina) y se funde
+    con la clase `.is-active` (transición de `opacity`).
+  - Se oculta (`mouseleave` del documento) y reaparece (`mouseenter`) para
+    no dejar luz "huérfana".
+  - `pointer-events: none` (CSS): nunca intercepta clics ni interfiere
+    con la aurora del hero (que conserva su propio puntero y bucle) ni
+    con el teclado (ninguna ruta de foco alterada).
+  - `prefers-reduced-motion`: la función retorna sin crear nada (doble
+    seguro: CSS también oculta `.light-cursor`).
+- **`css/styles.css`** — Nuevo bloque "Cursor de luz (toda la página)":
+  - `.light-cursor` (fixed, 0×0, `will-change: transform`,
+    `transition: opacity .35s`), `__halo` (320px, gradiente radial ámbar/
+    crema coherente con la paleta) y `__dot` (8px, `box-shadow` cálido).
+  - `@media (prefers-reduced-motion: reduce) { .light-cursor { display: none; } }`.
+
+### 2. Scroll suave hacia anclas (`css/styles.css`)
+
+- `html { scroll-behavior: smooth; }` dentro de
+  `@media (prefers-reduced-motion: no-preference)`: todos los anclajes
+  internos ("Ver proyectos", nav Manifiesto/Proyectos/Enfoque/Contacto,
+  marca → #hero) navegan con movimiento suave y easing del navegador;
+  con reduced-motion el salto sigue siendo instantáneo.
+- `html { scroll-padding-top: 5rem; }`: al saltar a un ancla la cabecera
+  sticky (≈80px) ya no cubre el título de la sección.
+- No hace falta JS ni tocar el HTML: los botones ya son `<a href="#...">`,
+  por lo que el scroll suave aplica también a teclado (Enter en enlaces).
+
+### 3. Sin cambios en `index.html`
+
+- El orbe lo crea el JS (patrón gate: sin JS no hay elemento que ocultar).
+
+## Cómo comprobarlo
+
+```bash
+open experiments/lumen/index.html
+# o
+cd experiments/lumen && python3 -m http.server 8000
+```
+
+- Mueve el ratón por cualquier parte de la página (no solo el hero): un
+  orbe con halo cálido lo sigue con inercia; haz clic en "Ver proyectos"
+  o en cualquier enlace de la nav: el scroll llega abajo con transición
+  suave y el título de la sección queda visible bajo la cabecera.
+
+## Verificación realizada
+
+- `node --check js/main.js` OK; sin recursos externos (grep sin CDN/http).
+- Chrome headless vía CDP — **19/19 checks, 0 fallos**:
+  - Cursor de luz existe y funciona fuera del hero; activo tras mover el
+    ratón; movido solo con `translate3d`; converge junto al puntero
+    (lerp); `pointer-events: none`; `aria-hidden="true"`.
+  - `scroll-behavior: smooth`; `scroll-padding-top: 80px`; clic en
+    "Ver proyectos" navega 0→1452px con movimiento progresivo
+    (mid=1182px a los 300ms, no salto instantáneo).
+  - Regresiones: reveal 12/12, parallax con 3 transforms activos,
+    0 errores de consola, 0 scroll horizontal a 360/1440px.
+  - `prefers-reduced-motion`: sin cursor de luz, `scroll-behavior: auto`,
+    reveal todo visible, titular sin dividir.
+
+## Decisiones tomadas
+
+- **CSS `scroll-behavior` en vez de scroll animado a mano**: nativo, sin
+  JS, no secuestra la navegación (teclado, hash, foco del navegador), y
+  se desactiva solo con reduced-motion. Menos riesgo que interceptar
+  clics con `preventDefault`.
+- **Orbe creado por JS, no en el HTML**: coherente con el patrón gate ya
+  usado (sin JS no hay elemento decorativo); `aria-hidden` siempre.
+- **Bucle rAF con parada por convergencia** (a diferencia de la aurora,
+  que corre solo en el hero): el cursor vive en toda la página, así que
+  no debe dejar un rAF permanente consumiendo CPU; se reanuda con cada
+  movimiento.
+- **Un solo transform** (contenedor) en vez de dos (halo+núcleo): el
+  halo y el núcleo se mueven juntos; separar lerp por elemento sería un
+  detalle estético menor con coste de fotogramas.
+
+## Siguiente paso concreto
+
+**Microinteracciones**: hover/focus/active en botones, enlaces y tarjetas
+(elevación, brillo, foco visible) usando solo `transform/opacity/
+box-shadow`, sin tocar aurora, cinética, reveal, parallax ni el cursor de
+luz. Verificación de regresiones incluida (mismo procedimiento CDP).
+
+### Prompt de retomada — Microinteracciones (copiar y pegar en la siguiente sesión)
+
+```text
+Retoma el proyecto Lumen en experiments/lumen/. Lee PLAN.md, REPORT.md
+(y AGENTS.md si existe) para recuperar el contexto. No pidas confirmación.
+
+ESTADO ACTUAL (cursor de luz global + scroll suave terminados y
+verificados; 19/19 checks en Chrome headless CDP, 0 fallos):
+- index.html: estructura semántica completa; titular cinético (letras con
+  aria-label="LUMEN" y aria-hidden por letra); 12 bloques [data-reveal];
+  3 SVG de tarjetas con data-parallax (factores 0.04/0.05/0.06). Sin
+  cambios en esta fase (el cursor de luz lo crea el JS).
+- css/styles.css: paleta oscura con acentos cálidos (:root), tipografía del
+  sistema, responsive 360–1440px, foco visible, overflow-x hidden; entrada
+  cinética escalonada; reveal con gate js y delays por nth-child; parallax
+  con will-change bajo html.js; cabecera sticky con flex-wrap bajo 480px;
+  NÚEVOS: bloque "Cursor de luz" (.light-cursor fixed 0x0 con
+  will-change/transition opacity; __halo 320px radial; __dot 8px;
+  display:none bajo reduced-motion) y html{scroll-behavior:smooth} bajo
+  @media (prefers-reduced-motion: no-preference) + scroll-padding-top
+  5rem para la cabecera sticky.
+- js/main.js: aurora generativa del hero + initKineticTitle + initReveal
+  (IO, una sola vez) + initParallax (rAF+lerp compartido, pausa por IO)
+  + NUEVO initLightCursor(): orbe creado por JS solo con
+  matchMedia("(pointer: fine)"), ignora pointerType != mouse, lerp 0.14,
+  único translate3d en el contenedor, rAF que se detiene al converger
+  (<0.1px) y se reanuda en pointermove, primer movimiento snap + clase
+  .is-active (fade opacity), hide/show con mouseleave/enter del
+  documento, pointer-events none, aria-hidden, nada con reduced-motion.
+- Verificado: node --check; sin recursos externos; Chrome headless CDP
+  19/19 (cursor fuera del hero activo/converge/solo transform;
+  scroll-behavior smooth + padding 80px; clic "Ver proyectos" 0→1452 con
+  mid progresivo; reveal 12/12; parallax 3 transforms; 0 errores;
+  0 scroll horizontal 360/1440; reduced-motion sin cursor, scroll auto,
+  reveal visible, titular intacto).
+
+RESTRICCIONES (no negociables):
+- HTML + CSS + JS vanilla. Sin frameworks, sin build, sin dependencias.
+- Cero recursos externos: nada de CDN, fuentes remotas, imágenes/vídeos
+  remotos. Todo offline (SVG, Canvas, CSS, gradientes, fuentes del sistema).
+- Debe abrir con `open experiments/lumen/index.html` o `python3 -m http.server`.
+- Responsive real 360–1440px, sin scroll horizontal.
+- Animaciones solo con transform/opacity/box-shadow (60fps, sin provocar layout).
+- Respetar prefers-reduced-motion (desactivar/atenuar).
+- Accesible: HTML semántico, contraste, foco visible, aria-label, teclado.
+- Código limpio y comentado en español, sin código muerto ni errores de consola.
+
+TAREA DE ESTA FASE (microinteracciones):
+- Hover/focus/active en botones (.btn), enlaces de la nav, tarjetas
+  (.card) y pasos (.step): elevación sutil (translateY), brillo o
+  Intensificación del acento, y foco visible coherente — todo solo con
+  transform/opacity/box-shadow/filter.
+- Las microinteracciones deben convivir con lo ya hecho: no tocar la
+  aurora, la tipografía cinética, el reveal, el parallax, el cursor de
+  luz ni el scroll suave; todo sigue funcionando.
+- Ten en cuenta que .card__visual ya tiene overflow hidden y los
+  [data-parallax] llevan transform propio del parallax: cualquier
+  transform de hover en la tarjeta debe ir en el <li> .card (no en el
+  SVG) para no pelear con el parallax.
+- prefers-reduced-motion: desactivar/atenuar las microinteracciones.
+
+AL TERMINAR:
+- Verifica (node --check, sin recursos externos, Chrome headless CDP con
+  regresiones: reveal 12/12, parallax, cursor de luz, scroll suave,
+  reduced-motion, 0 errores, 0 scroll horizontal 360/1440).
+- Actualiza REPORT.md con lo hecho y el siguiente paso.
+- Déjame un nuevo prompt de retomada para la fase siguiente del proyecto
+  (pulido responsive/accesibilidad o la que acuerdes) en este mismo formato.
+```
+
+---
+
+# Lumen — Informe: verificación de usuario (cursor global, scroll suave, cabecera fija)
+
+## Qué se hizo
+
+Sesión de **ejecución y verificación** solicitada por el usuario: ejecutar el
+proyecto y comprobar tres puntos concretos, implementando lo que faltara.
+**Resultado: las tres funciones ya estaban implementadas y funcionan; no hubo
+cambios de código.** Verificación con Chrome headless (CDP): **24/24 checks,
+0 fallos** (modos normal 1440×900, reduced-motion y 360×740).
+
+1. **Efecto del ratón en toda la web** — el cursor de luz global
+   (`initLightCursor()` en js/main.js + bloque "Cursor de luz" en
+   css/styles.css) sigue el puntero con lerp (inercia) en TODA la página, no
+   solo en el hero. Comprobado fuera del hero: con el puntero en (380, 320)
+   sobre Proyectos el orbe converge a `translate3d(380.2px, 320px, 0px)`.
+   Nota: la aurora con blobs (canvas) sí es exclusiva del hero por diseño; el
+   orbe global es la versión "que cubre toda la página". Solo se activa con
+   puntero fino (ratón); en pantallas táctiles se desactiva a propósito.
+2. **Bajar despacio al pulsar los botones** — `html { scroll-behavior: smooth }`
+   (bajo `@media (prefers-reduced-motion: no-preference)`) +
+   `scroll-padding-top: 5rem` para que la cabecera sticky no tape el título de
+   la sección al llegar. Comprobado con clic real en "Ver proyectos":
+   muestreo del scroll en 100ms → 0, 86, 776, 1130, 1274, 1340, 1364, 1365px
+   (movimiento progresivo con easing del navegador, no salto instantáneo).
+3. **Cabecera fija** — `.site-header { position: sticky; top: 0 }` con fondo
+   translúcido + `backdrop-filter: blur(10px)`. Comprobado con scrollY=1325:
+   `header.top=0` (queda fija arriba durante todo el scroll).
+
+## Cómo comprobarlo
+
+```bash
+cd experiments/lumen && python3 -m http.server 8000
+open http://localhost:8000
+```
+
+- Mueve el ratón por cualquier sección (no solo el hero): el orbe cálido lo
+  sigue con inercia; se funde al entrar/salir de la ventana.
+- Pulsa "Ver proyectos" o cualquier enlace de la nav: el scroll baja suave y
+  el título de la sección queda visible bajo la cabecera.
+
+## Verificación realizada (Chrome headless vía CDP, 24/24)
+
+- **Normal 1440×900**: scroll-behavior smooth; scroll-padding-top 80px;
+  cabecera sticky y fija arriba con scroll (scrollY=1325, top=0); orbe creado
+  por JS, activo tras pointermove, convergente bajo el puntero,
+  pointer-events:none, aria-hidden, y funcionando fuera del hero; parallax con
+  3 capas con transform; clic real en "Ver proyectos" progresivo hasta 1365px
+  (hash #proyectos); reveal 12/12 recorriendo la página; cinética intacta
+  (5 kinetic-letter + aria-label="LUMEN"); 0 scroll horizontal; 0 errores de
+  consola y 0 excepciones.
+- **Reduced-motion**: sin cursor de luz; scroll-behavior auto (salto
+  instantáneo); reveal 12/12 visible sin scroll; titular sin dividir (texto
+  plano "LUMEN", 0 kinetic-letter). Nota de accesibilidad: el <h1> sin dividir
+  no lleva aria-label (ese atributo solo se crea al fragmentar las letras en
+  spans aria-hidden); el texto plano se lee correctamente.
+- **360×740**: 0 scroll horizontal; reveal 12/12 con scroll en pasos.
+
+## Decisiones tomadas
+
+- **No se tocó el código**: todo lo pedido ya existía y funcionaba (coherente
+  con el informe anterior "cursor de luz global + scroll suave"); la sesión
+  fue de verificación independiente con CDP y clic/pointermove reales.
+- El orbe global es sutil a propósito (halo de 320px, opacidad central 0.16)
+  para no competir con la aurora del hero ni cansar la vista; si se quisiera
+  más intensidad, sería un ajuste de CSS (opacidad/tamaño del halo), fase aparte.
+
+## Siguiente paso concreto
+
+**Microinteracciones** (fase pendiente según AGENTS.md): hover/focus/active en
+botones, enlaces de la nav y tarjetas con transform/opacity/box-shadow. El
+prompt de retomada correspondiente queda más arriba en este archivo (sección
+"Prompt de retomada — Microinteracciones").
+
+---
+
+# Lumen — Informe: publicación en GitHub y despliegue con GitHub Pages
+
+## Qué se hizo
+
+Sesión de infraestructura (no de desarrollo del sitio): el repo se publicó
+en `https://github.com/JordiGis/lumen` (rama `main`) y se preparó el
+despliegue automático del sitio en GitHub Pages.
+
+### Archivos
+
+- **`.github/workflows/pages.yml`** (nuevo): workflow que en cada push a
+  `main` (y bajo demanda manual) copia `index.html`, `css/` y `js/` de
+  `experiments/lumen/` a `_site/` y lo publica con
+  `actions/upload-pages-artifact` + `actions/deploy-pages`. Se eligió
+  workflow en lugar de "deploy from branch" porque Pages solo sirve desde
+  la raíz o `/docs`, y así no hay que duplicar el sitio.
+- **`README.md`** (nuevo, raíz del repo): descripción del repo, enlace al
+  sitio en vivo y cómo ejecutarlo en local.
+- **`.gitignore`**: se añadió `benchmark-velocidad.txt` (archivo de prueba
+  local, no debe publicarse).
+
+### Cómo comprobarlo
+
+- Actions: `gh run list --repo JordiGis/lumen` (workflow "Deploy to GitHub
+  Pages" en verde).
+- Sitio: <https://jordigis.github.io/lumen/> (index + `css/styles.css` +
+  `js/main.js` cargan sin errores; las rutas son relativas, funcionan en
+  cualquier subruta).
+- Pages API: `gh api repos/JordiGis/lumen/pages --jq .html_url`.
+
+## Decisiones tomadas
+
+- **Estructura intacta**: el sitio sigue en `experiments/lumen/`; el
+  workflow publica solo sus assets públicos (PLAN/README/REPORT del sitio
+  no se sirven en el dominio público).
+- **Rama `main`**: renombrada desde `master` para alinearse con la
+  convención de GitHub (el repo remoto estaba vacío).
+- Los cambios pendientes de la fase "cursor de luz global + scroll suave"
+  se subieron en su propio commit, separado del commit de CI.
+
+## Siguiente paso concreto
+
+Ninguno obligatorio: el despliegue es automático en cada push a `main`.
+La siguiente fase de desarrollo sigue siendo **Microinteracciones** (ver
+prompt de retomada más arriba).
