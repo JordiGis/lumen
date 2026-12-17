@@ -14,13 +14,21 @@
      en cada letra.
    - prefers-reduced-motion: el texto se muestra completo, sin animar.
    Fase 4 — Movimiento contextual:
-   - Scroll reveal ([data-reveal]): IntersectionObserver añade .is-visible
-     una sola vez al entrar en viewport; con reduced-motion (o sin soporte)
-     todo se muestra ya.
+   - Scroll reveal bidireccional ([data-reveal]): IntersectionObserver
+     añade .is-visible al entrar en viewport (efecto in) y la retira al
+     salir (efecto out); al volver a entrar el efecto in se reproduce.
+     Con reduced-motion (o sin soporte) todo se muestra ya.
    - Parallax suave ([data-parallax]): un único bucle rAF compartido con
      lerp aplica transform: translate3d según el scroll a las capas
      decorativas; se pausa con IntersectionObserver cuando ninguna capa
      está en pantalla y no se activa con prefers-reduced-motion.
+   Cursor de luz (toda la página):
+   - Orbe con halo que sigue al ratón con lerp (translate3d, solo
+     compositor), presente en toda la página y no solo en el hero.
+   - Solo se crea en dispositivos con puntero fino ((pointer: fine));
+     ignora eventos táctiles y no interfiere con teclado ni con la
+     aurora del hero.
+   - prefers-reduced-motion: no se crea ningún orbe (sin animación).
    ============================================================ */
 
 (function () {
@@ -75,11 +83,14 @@
   if (!reducedMotion) initKineticTitle();
 
   /* ============================================================
-     Fase 4 — Scroll reveal ([data-reveal])
-     Un IntersectionObserver añade .is-visible a cada bloque cuando
-     entra en viewport (una sola vez). El estado inicial oculto y los
-     delays escalonados viven en styles.css (gate de clase js en
-     <html>); el JS solo activa la clase.
+     Fase 4 — Scroll reveal bidireccional ([data-reveal])
+     Un IntersectionObserver conmuta .is-visible según la visibilidad
+     del bloque: al entrar en viewport lo añade (efecto in) y al salir
+     lo retira (efecto out); como la transición CSS vive en ambas
+     direcciones, al volver a entrar el efecto in se reproduce solo.
+     El estado inicial oculto y los delays escalonados viven en
+     styles.css (gate de clase js en <html>); el JS solo conmuta la
+     clase — nunca hay unobserver, así el ciclo in/out es continuo.
      Con prefers-reduced-motion se marca todo visible sin observar:
      el contenido queda estático y completo (CSS ya lo neutraliza).
      ============================================================ */
@@ -106,8 +117,14 @@
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (entry.isIntersecting) {
+          // Efecto in: entra en viewport → se revela (la transición CSS
+          // reproduce opacity/transform hacia el estado visible).
           entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target); // una sola vez
+        } else {
+          // Efecto out: sale de viewport → se oculta de nuevo. La
+          // transición CSS invierte el recorrido; al volver a entrar,
+          // el efecto in se reproduce desde el estado oculto.
+          entry.target.classList.remove("is-visible");
         }
       });
     }, {
@@ -253,6 +270,87 @@
   }
 
   initParallax();
+
+  /* ============================================================
+     Cursor de luz — orbe con halo que sigue al ratón
+     Se crea dinámicamente (sin JS no existe el elemento; el CSS solo
+     lo oculta con reduced-motion como doble seguro). Solo en puntero
+     fino; el movimiento es exclusivamente transform: translate3d sobre
+     el contenedor (el halo y el núcleo son hijos estáticos centrados
+     con márgenes negativos, así basta un solo transform por fotograma).
+     El bucle rAF se detiene cuando el orbe converge a su objetivo y
+     se reanuda en el siguiente pointermove: sin consumo de CPU en
+     reposo. No interfiere con la aurora del hero (que tiene su propio
+     pointermove y su propio bucle) ni con el teclado.
+     ============================================================ */
+  function initLightCursor() {
+    if (reducedMotion) return;
+    if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
+
+    // Orbe: contenedor fijo (0x0, lo mueve el transform) + halo + núcleo.
+    var el = document.createElement("div");
+    el.className = "light-cursor";
+    el.setAttribute("aria-hidden", "true");
+    var halo = document.createElement("span");
+    halo.className = "light-cursor__halo";
+    var dot = document.createElement("span");
+    dot.className = "light-cursor__dot";
+    el.appendChild(halo);
+    el.appendChild(dot);
+    document.body.appendChild(el);
+
+    var LERP = 0.14; // inercia del seguimiento (suavizado por fotograma)
+    var pos = { x: 0, y: 0 };      // posición aplicada
+    var target = { x: 0, y: 0 };   // posición objetivo (puntero real)
+    var rafId = 0;
+    var running = false;
+    var placed = false; // ¿el orbe ya se ha situado alguna vez?
+
+    function frame() {
+      pos.x += (target.x - pos.x) * LERP;
+      pos.y += (target.y - pos.y) * LERP;
+      el.style.transform = "translate3d(" + pos.x.toFixed(1) + "px," + pos.y.toFixed(1) + "px,0)";
+      // Al converger (distancia < 0.1px) el bucle se detiene: no hay
+      // fotogramas inútiles en reposo. El siguiente pointermove lo reanuda.
+      if (Math.abs(target.x - pos.x) < 0.1 && Math.abs(target.y - pos.y) < 0.1) {
+        running = false;
+        rafId = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    window.addEventListener("pointermove", function (e) {
+      // Solo ratón/puntero fino: ignora toques y lápices (el orbe no
+      // tiene sentido sin puntero y evita parpadeos al tocar).
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      target.x = e.clientX;
+      target.y = e.clientY;
+      if (!placed) {
+        // Primer movimiento: el orbe aparece directamente bajo el puntero
+        // (sin vuelo desde una esquina) y se funde con opacity vía clase.
+        pos.x = target.x;
+        pos.y = target.y;
+        placed = true;
+        el.classList.add("is-active");
+      }
+      if (!running) {
+        running = true;
+        rafId = requestAnimationFrame(frame);
+      }
+    }, { passive: true });
+
+    // El orbe se oculta si el puntero sale del documento (no queda una
+    // luz "huérfana" sobre el contenido) y reaparece al volver.
+    document.documentElement.addEventListener("mouseleave", function () {
+      el.classList.remove("is-active");
+    });
+    document.documentElement.addEventListener("mouseenter", function () {
+      if (placed) el.classList.add("is-active");
+    });
+  }
+
+  initLightCursor();
 
   var canvas = document.getElementById("aurora");
   if (!canvas) return;
@@ -453,7 +551,7 @@
     // El IO arrancará el bucle; si no hay soporte, el fallback ya lo hizo.
   }
 
-  console.log("[Lumen] Fase 4 cargada: aurora + tipografía cinética + scroll reveal + parallax.", {
+  console.log("[Lumen] Cargado: aurora + tipografía cinética + scroll reveal + parallax + cursor de luz + scroll suave.", {
     reducedMotion: reducedMotion,
     dpr: dpr,
     size: width + "x" + height,

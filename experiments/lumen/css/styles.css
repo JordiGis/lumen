@@ -34,7 +34,20 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Desplazamiento de los anclajes internos ("Ver proyectos", nav, etc.):
+     el salto se convierte en un movimiento suave con easing del navegador.
+     Nunca activo con prefers-reduced-motion (salto instantáneo). */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+/* Margen superior para los anclajes: la cabecera es sticky y cubriría el
+   principio de la sección al hacer scroll hasta un #ancla. */
+html { scroll-padding-top: 5rem; }
 
 body {
   margin: 0;
@@ -252,13 +265,16 @@ section { padding: clamp(4rem, 10vw, 7rem) var(--gutter); }
   }
 }
 
-/* ---------- Scroll reveal (Fase 2) ---------- */
+/* ---------- Scroll reveal bidireccional (Fase 2/4) ---------- */
 /* Los elementos [data-reveal] (marcados en el HTML por Fase 1) empiezan
-   ocultos y reciben .is-visible desde js/main.js (Fase 3) al entrar en
-   viewport. El estado inicial solo se aplica con la clase gate "js" en
-   <html> (la añade un script inline en <head>), de modo que sin JavaScript
-   todo el contenido es visible. La transición usa únicamente transform y
-   opacity (propiedades de compositor, 60fps sin provocar layout). */
+   ocultos; js/main.js conmuta .is-visible según la visibilidad en
+   viewport: al entrar se reproduce el efecto in y al salir el efecto
+   out (la misma transición en sentido inverso). Al volver a entrar,
+   el efecto in se reproduce de nuevo. El estado inicial solo se aplica
+   con la clase gate "js" en <html> (la añade un script inline en
+   <head>), de modo que sin JavaScript todo el contenido es visible.
+   La transición usa únicamente transform y opacity (propiedades de
+   compositor, 60fps sin provocar layout). */
 html.js [data-reveal] {
   opacity: 0;
   transform: translateY(1.75rem);
@@ -273,15 +289,17 @@ html.js [data-reveal].is-visible {
 }
 
 /* Delays escalonados por grupo (nth-child; los [data-reveal] son hijos
-   directos de su contenedor). Mismo patrón que la tipografía cinética. */
-html.js .manifesto__grid > [data-reveal]:nth-child(2) { transition-delay: 0.1s; }
-html.js .manifesto__grid > [data-reveal]:nth-child(3) { transition-delay: 0.2s; }
-html.js .cards > [data-reveal]:nth-child(2) { transition-delay: 0.12s; }
-html.js .cards > [data-reveal]:nth-child(3) { transition-delay: 0.24s; }
-html.js .steps > [data-reveal]:nth-child(2) { transition-delay: 0.12s; }
-html.js .steps > [data-reveal]:nth-child(3) { transition-delay: 0.24s; }
-html.js .contact > [data-reveal]:nth-child(2) { transition-delay: 0.1s; }
-html.js .contact > [data-reveal]:nth-child(3) { transition-delay: 0.2s; }
+   directos de su contenedor) — solo en el estado .is-visible, así el
+   efecto in conserva el escalonamiento y el efecto out sale sin
+   espera. Mismo patrón que la tipografía cinética. */
+html.js .manifesto__grid > [data-reveal].is-visible:nth-child(2) { transition-delay: 0.1s; }
+html.js .manifesto__grid > [data-reveal].is-visible:nth-child(3) { transition-delay: 0.2s; }
+html.js .cards > [data-reveal].is-visible:nth-child(2) { transition-delay: 0.12s; }
+html.js .cards > [data-reveal].is-visible:nth-child(3) { transition-delay: 0.24s; }
+html.js .steps > [data-reveal].is-visible:nth-child(2) { transition-delay: 0.12s; }
+html.js .steps > [data-reveal].is-visible:nth-child(3) { transition-delay: 0.24s; }
+html.js .contact > [data-reveal].is-visible:nth-child(2) { transition-delay: 0.1s; }
+html.js .contact > [data-reveal].is-visible:nth-child(3) { transition-delay: 0.2s; }
 
 /* prefers-reduced-motion: sin reveal; el contenido se muestra estático
    e completo (js/main.js tampoco observará en este caso). */
@@ -301,6 +319,63 @@ html.js .contact > [data-reveal]:nth-child(3) { transition-delay: 0.2s; }
    por .card__visual: no genera scroll horizontal. will-change fija la capa
    de compositor solo cuando hay JS (mismo patrón que el gate del reveal). */
 html.js [data-parallax] { will-change: transform; }
+
+/* ---------- Cursor de luz (toda la página) ---------- */
+/* Orbe con halo que sigue al ratón con lerp (js/main.js aplica el
+   translate3d al contenedor). Está presente en toda la página, pero:
+   - solo lo crea el JS en dispositivos con puntero fino ((pointer: fine));
+   - nunca intercepta clics (pointer-events: none) ni interfiere con la
+     aurora del hero (los dos efectos conviven por separado);
+   - se desvanece (opacity) al entrar/salir del documento y al activarse;
+   - no se crea con prefers-reduced-motion (sin animación alguna). */
+.light-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 80;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  will-change: transform;
+}
+.light-cursor.is-active { opacity: 1; }
+
+/* Halo: luz amplia y difusa. Centrado con márgenes negativos para que el
+   translate3d del JS lo coloque directamente sobre las coordenadas del
+   puntero (un solo transform por fotograma, solo compositor). */
+.light-cursor__halo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(255, 217, 160, 0.16) 0%,
+    rgba(240, 169, 74, 0.07) 45%,
+    rgba(240, 169, 74, 0) 70%);
+}
+
+/* Núcleo: punto cálido brillante (coherente con la paleta). */
+.light-cursor__dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--accent-3);
+  box-shadow: 0 0 10px 2px rgba(240, 169, 74, 0.55);
+}
+
+/* Doble seguro: con movimiento reducido no hay cursor de luz. */
+@media (prefers-reduced-motion: reduce) {
+  .light-cursor { display: none; }
+}
 
 /* ---------- MANIFIESTO ---------- */
 .manifesto { background: var(--bg-soft); }
